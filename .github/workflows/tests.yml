@@ -22,3 +22,36 @@ jobs:
       # The package has no runtime dependencies; the suite uses only the standard library.
       - name: Run the test suite
         run: python -B -m unittest discover -s tests
+
+  firmware:
+    name: ESP32-P4 firmware, ${{ matrix.variant.name }}
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.3
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - name: USB console
+            build: build-usbjtag
+            defaults: sdkconfig.defaults;sdkconfig.defaults.usbjtag
+          - name: UART console
+            build: build
+            defaults: sdkconfig.defaults
+          - name: chip revision below 3.0
+            build: build-rev1
+            defaults: sdkconfig.defaults;sdkconfig.defaults.rev1
+    steps:
+      - uses: actions/checkout@v4
+      # Compile only: no board is attached to the CI machine. The size tables are printed so
+      # the flash and RAM figures in the README can be compared with a clean build.
+      - name: Build and print sizes
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          . "$IDF_PATH/export.sh"
+          options=(-C embedded/firmware -B "embedded/firmware/${{ matrix.variant.build }}"
+                   -D "SDKCONFIG=${{ matrix.variant.build }}/sdkconfig"
+                   -D "SDKCONFIG_DEFAULTS=${{ matrix.variant.defaults }}")
+          idf.py "${options[@]}" build
+          idf.py "${options[@]}" size
+          idf.py "${options[@]}" size-components
