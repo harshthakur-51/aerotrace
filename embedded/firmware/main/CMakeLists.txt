@@ -9,3 +9,5 @@ idf_component_register(
     INCLUDE_DIRS "../../core" "../../link" "../../display"
     PRIV_REQUIRES esp_driver_uart esp_driver_usb_serial_jtag esp_timer
 )
+# All memory is static or on the stack at a size fixed at compile time.
+target_compile_options(${COMPONENT_LIB} PRIVATE -Werror=vla)

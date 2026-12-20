@@ -33,8 +33,9 @@ class BoardObserver:
     controller, which must stay free to clear the faults it set.
     """
 
-    def __init__(self, transport, output, *, bounds=None, tables=None, echo=print):
-        self.transport, self.output, self.echo = transport, Path(output), echo
+    def __init__(self, transport, output, *, bounds=None, tables=None, echo=print, partner=None):
+        """`partner` names the link partner, such as a serial port, and is saved beside the replies."""
+        self.transport, self.output, self.echo, self.partner = transport, Path(output), echo, partner
         self.tables = tables or c_port.model_tables()
         self.timed = device_check.greet(transport, self.tables["model"]["model_id"])
         self._pending = c_port.stream_header(0, bounds, self.tables)
@@ -70,6 +71,10 @@ class BoardObserver:
         entry.update(screen=words[1], round_trip_s=time.perf_counter() - started)
         if self._log is None:
             self._log = (self.output / REPLIES).open("x", encoding="utf-8", newline="\n")
+            if self.partner:
+                (self.output / "board-link.json").write_text(
+                    json.dumps({"link_partner": self.partner, "reports_timing": self.timed}, indent=2) + "\n",
+                    encoding="utf-8", newline="\n")
         self._log.write(json.dumps(entry) + "\n")
         self._log.flush()
         self.polls += 1
@@ -148,7 +153,8 @@ def main():
                 transport = device_check.HarnessTransport(c_port.build_host(directory), timed=True)
             else:
                 transport = device_check.SerialTransport(args.board_port, baud=args.baud)
-            observer = BoardObserver(transport, args.output, bounds=bounds)
+            observer = BoardObserver(transport, args.output, bounds=bounds,
+                                     partner="PC harness" if args.harness else f"serial port {args.board_port}")
             print(f"Board link ready on {args.board_port or 'the PC harness'}", flush=True)
             try:
                 run_experiment(args.output, args.case, load_settings(args.config),

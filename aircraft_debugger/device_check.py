@@ -96,11 +96,12 @@ def _reply(transport, sample_index):
     raise LinkError(f"The link partner did not reply to poll {sample_index}")
 
 
-def run_streams(transport, streams, tables=None, *, fit=True):
+def run_streams(transport, streams, tables=None, *, fit=True, log=None):
     """Send each (name, schema 3 rows, raw bounds) stream poll by poll and compare the replies.
 
     Returns the poll counts, the mismatching polls and, when the partner reports them, the
-    microseconds it spent in extraction and in the fit for every poll.
+    microseconds it spent in extraction and in the fit for every poll. `log` is an open text
+    file that receives one JSON line per poll.
     """
     tables = tables or c_port.model_tables()
     timed = greet(transport, tables["model"]["model_id"])
@@ -119,8 +120,14 @@ def run_streams(transport, streams, tables=None, *, fit=True):
         report["round_trip_s"].append(time.perf_counter() - started)
         report["polls"] += 1
         report["framed"] += not expected.endswith("none")
-        if not c_port.same_poll(expected, reply, fit=fit):
+        same = c_port.same_poll(expected, reply, fit=fit)
+        if not same:
             report["mismatches"].append(label)
+        if log is not None:
+            entry = {"poll": label, "identical_to_python": same, "round_trip_s": report["round_trip_s"][-1]}
+            if timed:
+                entry.update(extract_us=report["extract_us"][-1], fit_us=report["fit_us"][-1])
+            log.write(json.dumps(entry) + "\n")
     return report
 
 
@@ -140,19 +147,27 @@ def main():
     parser.add_argument("--check", nargs="+", type=Path, required=True, metavar="OBSERVATIONS",
                         help="Airborne recordings to send")
     parser.add_argument("--response-bounds", type=Path, help="Optional mechanism-to-effect delay bounds JSON")
+    parser.add_argument("--log", type=Path, help="New file for one JSON line per poll: the result and the timing")
     args = parser.parse_args()
     bounds = json.loads(args.response_bounds.read_text(encoding="utf-8")) if args.response_bounds else None
     with tempfile.TemporaryDirectory() as directory:
+        log = None
         try:
-            streams = [(str(path), c_port.recording_rows(path), bounds) for path in args.check]
+            streams = [(path.as_posix(), c_port.recording_rows(path), bounds) for path in args.check]
             if args.harness:
                 transport = HarnessTransport(c_port.build_host(directory), timed=True)
             else:
                 transport = SerialTransport(args.port, baud=args.baud)
             try:
-                report = run_streams(transport, streams)
+                if args.log:
+                    log = args.log.open("x", encoding="utf-8", newline="\n")
+                    log.write(json.dumps({"link_partner": "PC harness" if args.harness else f"serial port {args.port}",
+                                          "response_bounds": args.response_bounds.as_posix() if bounds else None}) + "\n")
+                report = run_streams(transport, streams, log=log)
             finally:
                 transport.close()
+                if log is not None:
+                    log.close()
         except (OSError, ValueError, LinkError, c_port.CompilerUnavailable) as error:
             parser.exit(1, f"Device check failed: {error}\n")
     print(f"{report['polls'] - len(report['mismatches'])} of {report['polls']} polls identical "

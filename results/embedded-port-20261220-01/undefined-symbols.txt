@@ -1,0 +1,74 @@
+
+main.c.obj:
+         U __getreent
+         U _esp_error_check_failed
+         U at_text_link_init
+         U at_text_link_line
+         U esp_timer_get_time
+         U fflush
+         U fgets
+         U puts
+         U setvbuf
+         U usb_serial_jtag_driver_install
+         U usb_serial_jtag_vfs_use_driver
+
+at_text_link.c.obj:
+         U __floatundidf
+         U at_extract_frame
+         U at_extract_init
+         U at_extract_push
+         U at_fit
+         U at_screen_draw_held
+         U at_screen_hold_reset
+         U at_screen_hold_update
+         U fprintf
+         U fputc
+         U fwrite
+         U ldexp
+         U memcpy
+         U memset
+         U strcmp
+         U strcpy
+         U strlen
+
+at_screen.c.obj:
+         U __ledf2
+         U __subdf3
+         U AT_FACT_TAG
+         U AT_FONT
+         U AT_ROOT_TAG
+         U AT_SET_ROOTS
+         U memset
+         U strcpy
+         U strlen
+
+aerotrace_core.c.obj:
+         U __eqdf2
+         U __gedf2
+         U __gtdf2
+         U __ledf2
+         U __ltdf2
+         U __subdf3
+         U AT_CONSTRAINT
+         U AT_HISTORY
+         U AT_ROOT_REACHED
+         U AT_ROOT_REQUIRED
+         U AT_SET_FIRST_HISTORY
+         U AT_SET_ROOTS
+         U memset
+
+aerotrace_extract.c.obj:
+         U __eqdf2
+         U __gedf2
+         U __gtdf2
+         U __ledf2
+         U __ltdf2
+         U __nedf2
+         U __subdf3
+         U AT_DRIVE_LOSS
+         U AT_PROPULSION_FACT
+         U AT_SUPPLY_CHANNEL
+         U memcpy
+         U memset
+
+aerotrace_model.c.obj:

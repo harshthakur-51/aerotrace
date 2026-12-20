@@ -313,8 +313,9 @@ def build_host(directory):
     include, link, display = EMBEDDED / "core", EMBEDDED / "link", EMBEDDED / "display"
     compiler = os.environ.get("CC") or next((name for name in ("cc", "gcc", "clang") if shutil.which(name)), None)
     if compiler:
-        output = directory / "at_replay"
-        command = [compiler, "-std=c99", "-O2", "-Wall", "-Wextra", "-Werror", "-pedantic", f"-I{include}", f"-I{link}", f"-I{display}",
+        # gcc and clang add .exe themselves on Windows.
+        output = directory / ("at_replay.exe" if os.name == "nt" else "at_replay")
+        command = [compiler, "-std=c99", "-O2", "-Wall", "-Wextra", "-Wvla", "-Werror", "-pedantic", f"-I{include}", f"-I{link}", f"-I{display}",
                    *map(str, sources), "-o", str(output), "-lm"]
     else:
         environment = _msvc_environment_script() if os.name == "nt" else None
@@ -526,13 +527,14 @@ def main():
                 parser.exit(1, f"{error}\n")
             total, failures = 0, []
             for path in args.check:
+                name = path.as_posix()
                 try:
                     rows = recording_rows(path)
-                    count, framed, wrong = compare_streams([(str(path), rows, bounds)], executable, directory)
-                except (OSError, ValueError) as error:
-                    print(f"{path}: not usable as a schema 2 or 3 airborne recording ({error})")
+                    count, framed, wrong = compare_streams([(name, rows, bounds)], executable, directory)
+                except (OSError, ValueError):
+                    print(f"{name}: not usable as a schema 2 or 3 airborne recording")
                     continue
-                print(f"{path}: {count - len(wrong)} of {count} polls identical ({framed} with an evidence frame)")
+                print(f"{name}: {count - len(wrong)} of {count} polls identical ({framed} with an evidence frame)")
                 total += count
                 failures += wrong
         print(f"{total - len(failures)} of {total} polls identical")
